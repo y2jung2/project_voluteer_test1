@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>체형 측면 각도 자가 측정기 (참고용)</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            max-width: 1000px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f7fa;
+            color: #333;
+        }
+        h1, h2 {
+            text-align: center;
+            color: #2c3e50;
+        }
+        .disclaimer {
+            background-color: #ffebeb;
+            border-left: 5px solid #ff4d4d;
+            padding: 15px;
+            margin-bottom: 20px;
+            font-weight: bold;
+            border-radius: 4px;
+        }
+        .instructions {
+            background-color: #e8f4fd;
+            border-left: 5px solid #3498db;
+            padding: 15px;
+            margin-bottom: 20px;
+            border-radius: 4px;
+        }
+        .controls {
+            margin-bottom: 20px;
+            display: flex;
+            gap: 15px;
+            justify-content: center;
+            align-items: center;
+        }
+        input[type="file"] {
+            padding: 10px;
+            background: #fff;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+        }
+        button {
+            padding: 10px 20px;
+            background-color: #e74c3c;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+        button:hover {
+            background-color: #c0392b;
+        }
+        .workspace {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 20px;
+        }
+        .canvas-container {
+            position: relative;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+            border-radius: 8px;
+            overflow: hidden;
+            background: #fff;
+        }
+        canvas {
+            display: block;
+            cursor: crosshair;
+        }
+        .results-panel {
+            width: 100%;
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.05);
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 15px;
+        }
+        th, td {
+            border: 1px solid #ddd;
+            padding: 12px;
+            text-align: left;
+        }
+        th {
+            background-color: #f2f2f2;
+            color: #2c3e50;
+        }
+        .warning-text {
+            color: #d35400;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+
+    <h1>체형 측면 각도 자가 측정기</h1>
+    
+    <div class="disclaimer">
+        ⚠️ 본 프로그램은 의료 기기나 전문 진단 도구가 아닙니다. 계산된 각도와 관련 질병 정보는 오직 "단순 참고용"일 뿐이며, 절대 의학적 진단으로 사용될 수 없습니다. 정확한 상태 확인은 반드시 정형외과 등 전문 의료기관을 방문하시기 바랍니다.
+    </div>
+
+    <div class="instructions">
+        <h3>📍 측정 방법 (오른쪽 또는 왼쪽 측면 사진 모두 가능)</h3>
+        <p>사진을 업로드한 후, 안내에 따라 아래 <strong>5개의 점</strong>을 순서대로 클릭해 주세요.</p>
+        <ol id="step-guide">
+            <li><strong>1단계: 귀 (귓구멍)</strong> 위치를 클릭하세요.</li>
+        </ol>
+    </div>
+
+    <div class="controls">
+        <input type="file" id="imageLoader" accept="image/*">
+        <button id="resetBtn">처음부터 다시 찍기</button>
+    </div>
+
+    <div class="workspace">
+        <div class="canvas-container">
+            <canvas id="imageCanvas"></canvas>
+        </div>
+
+        <div class="results-panel" id="resultsPanel" style="display: none;">
+            <h2>📊 측정 결과 및 단순 참고 정보</h2>
+            <table>
+                <thead>
+                    <tr>
+                        <th>측정 항목</th>
+                        <th>계산된 각도</th>
+                        <th>정상 범주 기준</th>
+                        <th>유발될 수 있는 관련 증상/질병 (단순 참고용)</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><strong>거북목 (머리척추각, VCA)</strong><br><small>귀-C7과 수평선이 이루는 각도</small></td>
+                        <td id="angle-forward-head">-</td>
+                        <td>약 50° 이상 (낮을수록 거북목 진행)</td>
+                        <td><span id="info-forward-head">-</span></td>
+                    </tr>
+                    <tr>
+                        <td><strong>고개 꺾임 (목 굽힘각)</strong><br><small>귀-C7선과 C7-T12선 사이 각도</small></td>
+                        <td id="angle-neck-flexion">-</td>
+                        <td>약 130° ~ 150° 내외</td>
+                        <td><span id="info-neck-flexion">-</span></td>
+                    </tr>
+                    <tr>
+                        <td><strong>흉추 후만 (등 굽음)</strong><br><small>C7-T12선과 T12-L5선 사이 각도</small></td>
+                        <td id="angle-kyphosis">-</td>
+                        <td>약 160° ~ 175° 내외 (직선에 가까움)</td>
+                        <td><span id="info-kyphosis">-</span></td>
+                    </tr>
+                    <tr>
+                        <td><strong>요추 전만/후만 (허리 각도)</strong><br><small>T12-L5선과 수직선이 이루는 각도</small></td>
+                        <td id="angle-lordosis">-</td>
+                        <td>약 30° ~ 45° 내외</td>
+                        <td><span id="info-lordosis">-</span></td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('imageCanvas');
+        const ctx = canvas.getContext('2d');
+        const imageLoader = document.getElementById('imageLoader');
+        const resetBtn = document.getElementById('resetBtn');
+        const stepGuide = document.getElementById('step-guide');
+        const resultsPanel = document.getElementById('resultsPanel');
+
+        let img = new Image();
+        let points = [];
+        const pointLabels = [
+            "귀 (귓구멍)", 
+            "목 아래 뼈 (경추 7번 - 고개 숙였을 때 가장 튀어나오는 뼈)", 
+            "어깨 중심 (견봉)", 
+            "등-허리 경계 (흉추 12번 부근)", 
+            "골반/허리 아래 (요추 5번/골반 부근)"
+        ];
+
+        imageLoader.addEventListener('change', handleImage, false);
+        canvas.addEventListener('click', handleCanvasClick, false);
+        resetBtn.addEventListener('click', resetMeasurement, false);
+
+        function handleImage(e) {
+            const reader = new FileReader();
+            reader.onload = function(event) {
+                img.onload = function() {
+                    // 브라우저 화면에 맞게 캔버스 크기 조절 (최대 가로 800px)
+                    const maxW = 800;
+                    const scale = maxW / img.width;
+                    if(img.width > maxW) {
+                        canvas.width = maxW;
+                        canvas.height = img.height * scale;
+                    } else {
+                        canvas.width = img.width;
+                        canvas.height = img.height;
+                    }
+                    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                    resetMeasurement();
+                }
+                img.src = event.target.result;
+            }
+            reader.readAsDataURL(e.target.files[0]);
+        }
+
+        function handleCanvasClick(e) {
+            if (!img.src || points.length >= 5) return;
+
+            const rect = canvas.getBoundingClientRect();
+            const x = e.clientX - rect.left;
+            const y = e.clientY - rect.top;
+
+            points.push({x, y});
+            drawPoints();
+
+            if (points.length < 5) {
+                stepGuide.innerHTML = `<li><strong>${points.length + 1}단계: ${pointLabels[points.length]}</strong> 위치를 클릭하세요.</li>`;
+            } else {
+                stepGuide.innerHTML = `<li style="color: green; font-weight: bold;">모든 지점이 선택되었습니다! 아래 결과를 확인하세요.</li>`;
+                calculateAngles();
+            }
+        }
+
+        function drawPoints() {
+            // 이미지 다시 그리기
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+            // 점과 선 그리기
+            ctx.lineWidth = 3;
+            ctx.textBaseline = "bottom";
+            ctx.font = "14px Arial";
+
+            points.forEach((pt, idx) => {
+                // 점 그리기
+                ctx.beginPath();
+                ctx.arc(pt.x, pt.y, 6, 0, 2 * Math.PI);
+                ctx.fillStyle = '#e74c3c';
+                ctx.fill();
+                ctx.strokeStyle = '#fff';
+                ctx.stroke();
+
+                // 라벨 텍스트
+                ctx.fillStyle = '#000';
+                ctx.fillText(`P${idx+1}: ${pointLabels[idx].split(' ')[0]}`, pt.x + 10, pt.y - 5);
+
+                // 선 연결
+                if (idx > 0) {
+                    ctx.beginPath();
+                    ctx.moveTo(points[idx-1].x, points[idx-1].y);
+                    ctx.lineTo(pt.x, pt.y);
+                    ctx.strokeStyle = '#3498db';
+                    ctx.stroke();
+                }
+            });
+
+            // 어깨(P3)는 참고용 선으로 표시 (C7에서 어깨 연결)
+            if (points.length >= 3) {
+                ctx.beginPath();
+                ctx.moveTo(points[1].x, points[1].y);
+                ctx.lineTo(points[2].x, points[2].y);
+                ctx.strokeStyle = '#2ecc71';
+                ctx.stroke();
+            }
+        }
+
+        function resetMeasurement() {
+            points = [];
+            if (img.src) {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            }
+            stepGuide.innerHTML = `<li><strong>1단계: ${pointLabels[0]}</strong> 위치를 클릭하세요.</li>`;
+            resultsPanel.style.display = 'none';
+        }
+
+        // 두 벡터 사잇각 구하기 (도 단위)
+        function getAngleBetweenVectors(v1, v2) {
+            const dotProduct = v1.x * v2.x + v1.y * v2.y;
+            const mag1 = Math.sqrt(v1.x * v1.x + v1.y * v1.y);
+            const mag2 = Math.sqrt(v2.x * v2.x + v2.y * v2.y);
+            const cosAngle = dotProduct / (mag1 * mag2);
+            return Math.acos(Math.max(-1, Math.min(1, cosAngle))) * (180 / Math.PI);
+        }
+
+        function calculateAngles() {
+            // P1: 귀, P2: C7, P3: 어깨, P4: T12, P5: L5
+            const p1 = points[0];
+            const p2 = points[1];
+            const p4 = points[3];
+            const p5 = points[4];
+
+            // 1. 거북목 각도 (머리척추각 - VCA): P1->P2 벡터와 수평선 사이의 각도
+            const v_p2_p1 = { x: p1.x - p2.x, y: p1.y - p2.y };
+            const horizon = { x: 1, y: 0 };
+            let forwardHeadAngle = getAngleBetweenVectors(v_p2_p1, horizon);
+            if (forwardHeadAngle > 90) forwardHeadAngle = 180 - forwardHeadAngle;
+            forwardHeadAngle = Math.round(forwardHeadAngle);
+
+            // 2. 고개 꺾임각: P1-P2 선과 P2-P4 선 사이의 각도
+            const v_p2_p4 = { x: p4.x - p2.x, y: p4.y - p2.y };
+            const neckFlexionAngle = Math.round(getAngleBetweenVectors(v_p2_p1, v_p2_p4));
+
+            // 3. 흉추 후만각 (등): P2-P4 선과 P4-P5 선 사이의 각도
+            const v_p4_p2 = { x: p2.x - p4.x, y: p2.y - p4.y };
+            const v_p4_p5 = { x: p5.x - p4.x, y: p5.y - p4.y };
+            const kyphosisAngle = Math.round(getAngleBetweenVectors(v_p4_p2, v_p4_p5));
+
+            // 4. 요추 각도 (허리): P4-P5 선과 수직선 사이의 각도
+            const vertical = { x: 0, y: 1 };
+            let lordosisAngle = Math.round(getAngleBetweenVectors(v_p4_p5, vertical));
+            if (lordosisAngle > 90) lordosisAngle = 180 - lordosisAngle;
+
+            // 결과 화면에 입력
+            document.getElementById('angle-forward-head').innerText = `${forwardHeadAngle}°`;
+            document.getElementById('angle-neck-flexion').innerText = `${neckFlexionAngle}°`;
+            document.getElementById('angle-kyphosis').innerText = `${kyphosisAngle}°`;
+            document.getElementById('angle-lordosis').innerText = `${lordosisAngle}°`;
+
+            // 질병 및 증상 정보 텍스트 세팅 (단순 참고 데이터)
+            // 거북목
+            if (forwardHeadAngle < 45) {
+                document.getElementById('info-forward-head').innerHTML = "<span class='warning-text'>심한 거북목 상태 가능성</span><br>경추 디스크 질환, 목뼈 관절염, 만성 근막통증증후군, 긴장성 두통 등과 연관될 수 있습니다.";
+            } else {
+                document.getElementById('info-forward-head').innerText = "정상 범주 편입. 목 근육 부담이 적은 상태입니다.";
+            }
+
+            // 고개 꺾임
+            if (neckFlexionAngle < 120) {
+                document.getElementById('info-neck-flexion').innerHTML = "<span class='warning-text'>목 과굴곡 상태 가능성</span><br>경추 정렬 변화로 인한 일자목 증후군, 목 주변 인물 과긴장, 어깨 결림 증상과 관련이 있습니다.";
+            } else {
+                document.getElementById('info-neck-flexion').innerText = "비교적 안정적인 경추-흉추 정렬 상태입니다.";
+            }
+
+            // 등 굽음
+            if (kyphosisAngle < 155) {
+                document.getElementById('info-kyphosis').innerHTML = "<span class='warning-text'>흉추 후만(등 굽음) 가능성</span><br>굽은 등 증후군(라운드 숄더 동반), 등 근육 약화, 흉곽 압박으로 인한 호흡 불편감 등과 연관될 수 있습니다.";
+            } else {
+                document.getElementById('info-kyphosis').innerText = "비교적 곧은 등 상태를 나타냅니다.";
+            }
+
+            // 허리 각도
+            if (lordosisAngle < 25) {
+                document.getElementById('info-lordosis').innerHTML = "<span class='warning-text'>요추 평평화(일자 허리) 가능성</span><br>허리 디스크(추간판 탈출증), 요추 퇴행성 질환, 골반 후방 경사 등의 증상과 관련될 수 있습니다.";
+            } else if (lordosisAngle > 55) {
+                document.getElementById('info-lordosis').innerHTML = "<span class='warning-text'>요추 전만 과도 가능성</span><br>척추전방전위증, 요추 관절 고정, 골반 전방 경사, 만성 요통 등과 연관될 수 있습니다.";
+            } else {
+                document.getElementById('info-lordosis').innerText = "일반적인 허리 곡선 범주에 속합니다.";
+            }
+
+            resultsPanel.style.display = 'block';
+        }
+    </script>
+</body>
+</html>
